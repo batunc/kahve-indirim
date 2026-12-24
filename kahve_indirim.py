@@ -422,7 +422,8 @@ def send_to_website():
     if not (HERE / ".git").exists():
         return
     def git(*a):
-        return subprocess.run(["git", *a], cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        return subprocess.run(["git", *a], cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         git("add", "forum.json", "kavurucular.txt")
         if git("diff", "--cached", "--quiet").returncode:
@@ -561,6 +562,9 @@ def collect():
 
 
 def main():
+    if sys.stdout is None:  # started by the Windows timer, without a window: keep the messages in a file
+        sys.stdout = sys.stderr = open(HERE / "son_calisma.log", "w", encoding="utf-8", buffering=1)
+        print(f"Started {dt.datetime.now():%Y-%m-%d %H:%M}")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     rs, rows, errors, _ = collect()
     out = HERE / "rapor.html"
