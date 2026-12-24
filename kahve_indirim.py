@@ -399,7 +399,7 @@ def save_forum(offers):
         if len(o["quote"]) > 120:
             o["quote"] = o["quote"][:120].rsplit(" ", 1)[0] + "…"
         out.append(o)
-    FORUM_FILE.write_text(json.dumps(dict(read=TODAY.isoformat(), offers=out), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    FORUM_FILE.write_text(json.dumps(dict(read=TODAY.isoformat(), offers=out), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 def load_forum():
