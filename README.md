@@ -6,5 +6,5 @@ Türkiye'deki kahve kavurucularının sitelerini ve iki kahve forumunu günde d�
 
 - **Add a roaster:** edit `kavurucular.txt`, one per line: `Name | https://website`
 - **Refresh now (owner only):** Actions → Guncelle → Run workflow
-- **Run on Windows:** double-click `kahve_indirim.bat` (needs Python 3.11 or newer)
+- **Run on Windows:** double-click `kahve_indirim.bat` (needs Python 3.11 or newer). The forums refuse GitHub's servers, so this run also reads them and sends `forum.json` to the website.
 - `gecmis.csv` keeps one line per open offer per day

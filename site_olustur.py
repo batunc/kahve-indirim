@@ -14,13 +14,13 @@ import kahve_indirim as k
 
 AYLAR = "Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara".split()
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-MEMBERS = "forum / site members"
+MEMBERS = k.MEMBERS
 
 TEXT = {
     "tr": dict(
         title="Kahve İndirimleri", h1="Kahve indirimleri", other=("English", "en.html"),
         intro="Türkiye'deki kahve kavurucularında şu an geçerli indirimler, oranları ve kodları.",
-        checked="{ok}/{all} kavurucu ve 2 forum kontrol edildi.", updated="Son güncelleme:", auto="Günde dört kez kendiliğinden yenilenir.",
+        checked="{ok}/{all} kavurucu kontrol edildi.", read="Forumlar en son {} tarihinde okundu.", unread="Forumlar okunamadı.", updated="Son güncelleme:", auto="Günde dört kez kendiliğinden yenilenir.",
         old="Bu liste bir günden eski, indirimler bitmiş olabilir.",
         s1="Herkese açık", d1="En yüksek indirim en üstte. “Otomatik”: fiyat zaten düşürülmüş ya da indirim sepette uygulanıyor.",
         s2="Şarta bağlı", d2="İlk sipariş, alt limit, abonelik veya yalnızca seçili ürünler.",
@@ -34,7 +34,7 @@ TEXT = {
     "en": dict(
         title="Turkish Coffee Roaster Discounts", h1="Coffee discounts in Türkiye", other=("Türkçe", "index.html"),
         intro="Discounts running right now at Turkish coffee roasters, with percentages and codes.",
-        checked="{ok} of {all} roasters and 2 forums checked.", updated="Last updated:", auto="Refreshes by itself four times a day.",
+        checked="{ok} of {all} roasters checked.", read="Forums last read on {}.", unread="The forums could not be read.", updated="Last updated:", auto="Refreshes by itself four times a day.",
         old="This list is more than a day old, so offers may have ended.",
         s1="Open to everyone", d1="Biggest discount first. “Automatic”: the price is already lowered, or the discount is applied in the cart.",
         s2="With a condition", d2="First order, minimum spend, subscription or selected products only.",
@@ -80,7 +80,7 @@ def card(x, lang):
     tags = [say(x.get("cond") or "", lang), t["until"].format(day(x["until"], lang)) if x["until"] else "", say(x["proof"], lang)]
     tags = "".join(f"<span>{e(g)}</span>" for g in tags if g)
     from_forum = "forum" in x["src"]
-    if x["code"] and x.get("cond") == MEMBERS:  # offered to that forum's members: point to the post, don't spread the code
+    if x.get("cond") == MEMBERS and (x["code"] or x.get("hidden")):  # offered to that forum's members: point to the post, don't spread the code
         act = f'<div class="nocode"><a href="{e(x["code_url"])}" target="_blank" rel="noopener">{t["members"]}</a></div>'
     elif x["code"]:
         act = f'<button data-code="{e(x["code"])}">{e(x["code"])}</button>'
@@ -96,7 +96,7 @@ def card(x, lang):
             f'</div></div><div class="act">{act}</div></div>')
 
 
-def page(lang, rs, rows, errors, now):
+def page(lang, rs, rows, errors, read, now):
     e, t = html.escape, TEXT[lang]
     bad = [r for r in rs if r["error"]]
     shown = {x["name"] for x in rows[0] + rows[1]}
@@ -114,7 +114,7 @@ def page(lang, rs, rows, errors, now):
 <style>{k.CSS}.top{{display:flex;justify-content:space-between;align-items:baseline;gap:16px}}.warn{{color:var(--hot);font-weight:600}}
 .foot{{border-top:1px solid var(--line);margin-top:40px;padding-top:16px}}button:focus-visible,a:focus-visible{{outline:2px solid var(--hot);outline-offset:2px}}</style></head>
 <body><main><div class="top"><h1>{t["h1"]}</h1><a href="{t["other"][1]}">{t["other"][0]}</a></div>
-<p class="sub">{t["intro"]}<br>{t["updated"]} <time datetime="{now.isoformat(timespec="minutes")}">{stamp}</time>. {t["auto"]} {t["checked"].format(ok=len(rs) - len(bad), all=len(rs))}</p>
+<p class="sub">{t["intro"]}<br>{t["updated"]} <time datetime="{now.isoformat(timespec="minutes")}">{stamp}</time>. {t["auto"]} {t["checked"].format(ok=len(rs) - len(bad), all=len(rs))} {t["read"].format(day(read, lang)) if read else t["unread"]}</p>
 <p class="warn" id="old" hidden>{t["old"]}</p>
 {sec(t["s1"], t["d1"], rows[0])}
 {sec(t["s2"], t["d2"], rows[1])}
@@ -136,28 +136,27 @@ def remember(rows, today):
     """One line per open offer per day, so usual discounts can be compared later."""
     f = k.HERE / "gecmis.csv"
     old = f.read_text(encoding="utf-8") if f.exists() else "tarih,kavurucu,indirim,kod\n"
-    if f"\n{today}," in old:
-        return
+    have = {(r[1], r[3]) for r in csv.reader(old.splitlines()) if r and r[0] == str(today)}
     with f.open("w", encoding="utf-8", newline="") as h:
         h.write(old)
-        csv.writer(h, lineterminator="\n").writerows([today, x["name"], x["pct"] or "", x["code"]] for x in rows[0])
+        csv.writer(h, lineterminator="\n").writerows([today, x["name"], x["pct"] or "", x["code"]] for x in rows[0] if (x["name"], x["code"]) not in have)
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "_site")
-    rs, rows, errors = k.collect()
+    rs, rows, errors, read = k.collect()
     ok = sum(not r["error"] for r in rs)
     for r in rs:
         if r["error"]:
             print(f"could not check {r['name']}: {r['error']}")
-    print(f"{ok} of {len(rs)} roasters answered, {len(rows[0])} open offers, {len(rows[1])} with a condition, forum problems: {errors or 'none'}")
+    print(f"{ok} of {len(rs)} roasters answered, {len(rows[0])} open offers, {len(rows[1])} with a condition, forums read: {read}, forum problems: {errors or 'none'}")
     if ok < 0.6 * len(rs):
         sys.exit("Too many sites did not answer, so the old page stays online.")
     now = dt.datetime.now().astimezone()
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(page("tr", rs, rows, errors, now), encoding="utf-8")
-    (out / "en.html").write_text(page("en", rs, rows, errors, now), encoding="utf-8")
+    (out / "index.html").write_text(page("tr", rs, rows, errors, read, now), encoding="utf-8")
+    (out / "en.html").write_text(page("en", rs, rows, errors, read, now), encoding="utf-8")
     remember(rows, now.date())
 
 

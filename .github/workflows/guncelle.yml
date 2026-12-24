@@ -7,7 +7,7 @@ on:
   workflow_dispatch:               # the "Run workflow" button, for the owner of the repository
   push:
     branches: [main]
-    paths: ["*.py", "kavurucular.txt", ".github/workflows/guncelle.yml"]
+    paths: ["*.py", "kavurucular.txt", "forum.json", ".github/workflows/guncelle.yml"]
 
 permissions:
   contents: write

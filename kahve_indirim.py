@@ -7,8 +7,10 @@ Uses only what comes with Python. Edit kavurucular.txt to change the roasters.
 import datetime as dt
 import html
 import json
+import os
 import re
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -21,6 +23,8 @@ HERE = Path(__file__).resolve().parent
 TODAY = dt.date.today()
 FORUM_DAYS = 30
 UA = "kahve-indirim/1.0 (personal coffee price checker)"
+FORUM_FILE = HERE / "forum.json"  # forum findings for the website; the forums refuse GitHub's servers
+MEMBERS = "forum / site members"
 NEWS = {"KN": "https://www.kahveler.net", "KK": "https://www.kahvekulubu.net"}
 MONTHS = {m: i for i, m in enumerate(
     "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık".split(), 1)}
@@ -155,7 +159,7 @@ def condition(s, before="", after=""):
     if re.search(r"\b1 ?kg\b|1 kilo", s):
         return "1 kg bags"
     if re.search(r"üyelerine özel|üyelere özel", s):
-        return "forum / site members"
+        return MEMBERS
     return ""
 
 
@@ -385,6 +389,52 @@ def forum_offers(all_posts, roasters):
     return out
 
 
+def save_forum(offers):
+    """Write forum.json for the website: short quotes, and no codes meant only for forum members."""
+    out = []
+    for o in offers:
+        o = dict(o, day=o["day"].isoformat(), until=o["until"] and o["until"].isoformat())
+        if o["code"] and o["cond"] == MEMBERS:
+            o.update(quote=o["quote"].replace(o["code"], "…"), code="", hidden=True)
+        if len(o["quote"]) > 120:
+            o["quote"] = o["quote"][:120].rsplit(" ", 1)[0] + "…"
+        out.append(o)
+    FORUM_FILE.write_text(json.dumps(dict(read=TODAY.isoformat(), offers=out), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def load_forum():
+    """Read forum.json and leave out what has ended or grown old since. Returns (offers, day it was read)."""
+    if not FORUM_FILE.exists():
+        return [], None
+    data, out = json.loads(FORUM_FILE.read_text(encoding="utf-8")), []
+    for o in data["offers"]:
+        o["day"] = dt.date.fromisoformat(o["day"])
+        o["until"] = dt.date.fromisoformat(o["until"]) if o["until"] else None
+        age = (TODAY - o["day"]).days
+        if o["until"] and o["until"] < TODAY or age > FORUM_DAYS or (age > 14 and not (o["code"] or o.get("hidden") or o["until"])):
+            continue
+        out.append(o)
+    return out, dt.date.fromisoformat(data["read"])
+
+
+def send_to_website():
+    """Upload forum.json and any new roasters, if this folder is linked to the GitHub project."""
+    if not (HERE / ".git").exists():
+        return
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    try:
+        git("add", "forum.json", "kavurucular.txt")
+        if git("diff", "--cached", "--quiet").returncode:
+            git("commit", "-m", "Update forum findings and roaster list", "--", "forum.json", "kavurucular.txt")
+        pulled, pushed = git("pull", "--rebase", "--autostash"), git("push")
+        ok = pulled.returncode == 0 and pushed.returncode == 0
+        print("\nWebsite: forum codes sent, the page refreshes in about two minutes." if ok else
+              f"\nWebsite: could not send the forum codes. {(pulled.stderr if pulled.returncode else pushed.stderr).strip()[-200:]}")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"\nWebsite: could not send the forum codes ({type(e).__name__}).")
+
+
 # ---------- putting it together ----------
 def summarise(roasters, foffers):
     """Turn raw findings into rows: open to everyone / with a condition / other forum posts."""
@@ -418,7 +468,7 @@ def summarise(roasters, foffers):
     seen, on_site = set(), {x["name"] for x in main}
     for o in sorted(foffers, key=lambda o: o["day"], reverse=True):
         key = (o["who"], o["code"].upper() or o["pct"])
-        if o["who"] in on_site and not o["code"]:
+        if o["who"] in on_site and not o["code"] and not o.get("hidden"):
             for x in main:  # the shop itself shows the sale; keep a fresh forum remark as a note
                 if x["name"] == o["who"] and not x["quote"] and (TODAY - o["day"]).days <= 7:
                     x.update(quote=o["quote"], src=f"shop website + forum, {o['day']:%d %b}", link=o["url"])
@@ -490,22 +540,29 @@ def load():
 
 
 def collect():
-    """Visit everything once. Returns the roasters, the three lists of rows, and forum problems."""
+    """Visit everything once. Returns the roasters, the three lists of rows, forum problems and the day the forums were read."""
+    on_github = bool(os.environ.get("GITHUB_ACTIONS"))
     print("Checking roasters and forums, about a minute...")
     rs = load()
     with ThreadPoolExecutor(12) as ex:
         slow = ex.submit(check_shopify, [r for r in rs if r["slow"]])
-        forums = [ex.submit(forum, k) for k in NEWS]
+        forums = [] if on_github else [ex.submit(forum, k) for k in NEWS]
         list(ex.map(check_roaster, [r for r in rs if not r["slow"]]))
         slow.result()
         res = [f.result() for f in forums]
-    rows = summarise(rs, forum_offers([p for f, _ in res for p in f], rs))
-    return rs, rows, [x for _, er in res for x in er]
+    found, errors = [p for f, _ in res for p in f], [x for _, er in res for x in er]
+    if found:
+        foffers, read = forum_offers(found, rs), TODAY
+        if not errors:
+            save_forum(foffers)
+    else:
+        foffers, read = load_forum()
+    return rs, summarise(rs, foffers), errors, read
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    rs, rows, errors = collect()
+    rs, rows, errors, _ = collect()
     out = HERE / "rapor.html"
     out.write_text(report(*rows, rs, errors), encoding="utf-8")
     for title, part in zip(("OPEN TO EVERYONE", "WITH A CONDITION", "OTHER FORUM MENTIONS"), rows):
@@ -514,6 +571,8 @@ def main():
             print(f"  {str(x['pct'] or '?') + '%':>4}  {x['name'][:34]:<34} code: {x['code'] or '-':<14} {x.get('cond') or '':<26} {x['proof'] or x['quote'][:90]}")
     print("\nCOULD NOT CHECK:", ", ".join(f"{r['name']} ({r['error']})" for r in rs if r["error"]) or "none")
     print(f"\nReport: {out}")
+    if "--no-send" not in sys.argv:
+        send_to_website()
     if "--no-open" not in sys.argv:
         webbrowser.open(out.as_uri())
 
