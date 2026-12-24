@@ -1,0 +1,50 @@
+# Roasters to check, one per line:   Name | website
+# Add a line to add a roaster. Put # in front of a line to skip it.
+# The word "shopify" at the end makes the checker visit that shop slowly (they share one strict provider).
+Null Coffee | https://null.coffee | shopify
+Montag | https://www.montagcoffee.com | shopify
+Petra | https://www.petracoffee.com | shopify
+Federal Coffee | https://federal.coffee | shopify
+Rawtown | https://rawtowncoffee.com | shopify
+Benesso | https://www.benessocoffee.com | shopify
+CoffeeNutz | https://www.coffeenutz.net | shopify
+Tone Coffee | https://tonecoffeeroastery.co | shopify
+Rumo | https://rumo.com.tr | shopify
+The Roast Room | https://theroastroom.co | shopify
+Boxx Coffee | https://boxxcoffee.com | shopify
+Coffee Department | https://www.coffeedepartment.co
+Wayta | https://waytacoffee.com
+Olwen | https://olwen.com.tr
+Kronotrop | https://www.kronotrop.com.tr
+Probador Colectiva | https://probadorcolectiva.com
+Spada | https://spadacoffee.com
+Coffeetopia | https://www.coffeetopia.com.tr
+Milestones | https://milestonescoffee.com
+Kimma | https://kimmacoffee.com
+Orkun Üstel | https://orkunustel.com
+Noite | https://www.noitecoffee.com
+Pacas | https://pacascoffeeco.com
+Dr. Roaster | https://drroaster.com
+Calibre | https://coffeecalibre.com
+Clean Cup | https://cleancup.coffee
+Flores | https://floresroastery.com
+Khaldi | https://khaldi.com
+Troika | https://troikaroasting.co
+Tetra N | https://tetranroastery.com
+Tin Coffee | https://tincoffee.net
+Fam Coffee | https://fam.coffee
+Guten Morgen | https://gutenmorgenroastery.com
+Lot Coffee | https://lotcoffeeroastery.com
+Sezy | https://sezycoffee.com
+Kungpow | https://www.kungpowcoffee.com
+Niji | https://www.nijicoffeeco.net
+Meet Lab | https://www.meetlabcoffee.com
+Gordion | https://www.gordioncoffee.com
+Arc Co | https://arccocoffee.com
+Cho Coffee | https://www.chocoffeeroastery.com/tr/
+Koffeel | https://www.koffeel.com.tr
+Greenwich | https://greenwichcoffee.com
+Coffee Friendzone | https://coffeefriendzone.com
+Atilla Narin | https://atillanarin.com
+Brownberry (Sanal Baharat) | https://www.sanalbaharat.com
+Kahhve.com | https://kahhve.com
