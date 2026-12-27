@@ -1,4 +1,4 @@
-# Checks the roasters four times a day and publishes the result as a website.
+# Checks the roasters a few times a day (GitHub often starts timers late or skips one) and publishes the result as a website.
 name: Guncelle
 
 on:
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.yayin.outputs.page_url }}
+      url: ${{ steps.yayin.outputs.page_url || steps.yayin2.outputs.page_url }}
     env:
       TZ: Europe/Istanbul
     steps:
@@ -36,6 +36,13 @@ jobs:
         with:
           path: _site
       - id: yayin
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Wait, if GitHub could not publish at once
+        if: steps.yayin.outcome == 'failure'
+        run: sleep 45
+      - id: yayin2
+        if: steps.yayin.outcome == 'failure'
         uses: actions/deploy-pages@v5
       - name: Save today's discounts to the history file
         run: |

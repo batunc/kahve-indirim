@@ -34,7 +34,7 @@ class Blocked(Exception):
     pass
 
 
-def fetch(url, timeout=20):
+def fetch(url, timeout=20, tries=2):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "tr,en;q=0.5"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -44,7 +44,10 @@ def fetch(url, timeout=20):
             raise Blocked(f"the site refused an automated visit ({e.code})")
         raise Blocked(f"the site answered with error {e.code}")
     except Exception as e:
-        raise Blocked(f"the site did not answer ({type(e).__name__})")
+        if tries > 1:  # a lost connection often works the second time; a refusal (above) is not retried
+            time.sleep(5)
+            return fetch(url, timeout, tries - 1)
+        raise Blocked(f"the site did not answer ({getattr(e, 'reason', '') or type(e).__name__})")
     if re.search(r"<title>\s*(Checking your browser|Verifying your connection|Just a moment)", text, re.I):
         raise Blocked("the site asks visitors to prove they are human")
     return text
@@ -467,6 +470,7 @@ def summarise(roasters, foffers):
                 cond.append(dict(o, name=r["name"], url=r["url"], proof="", src="shop website", link=r["url"]))
     site = {r["name"]: r["url"] for r in roasters}
     seen, on_site = set(), {x["name"] for x in main}
+    answered = {r["name"] for r in roasters if not r["error"]}
     for o in sorted(foffers, key=lambda o: o["day"], reverse=True):
         key = (o["who"], o["code"].upper() or o["pct"])
         if o["who"] in on_site and not o["code"] and not o.get("hidden"):
@@ -474,8 +478,9 @@ def summarise(roasters, foffers):
                 if x["name"] == o["who"] and not x["quote"] and (TODAY - o["day"]).days <= 7:
                     x.update(quote=o["quote"], src=f"shop website + forum, {o['day']:%d %b}", link=o["url"])
             continue
-        if key in seen:
-            continue
+        remark = not (o["code"] or o.get("hidden") or o["until"])
+        if key in seen or (remark and o["who"] in answered and (TODAY - o["day"]).days > 2):
+            continue  # someone mentioned a sale days ago, but the shop's own site no longer shows one
         seen.add(key)
         row = dict(o, name=o["who"] or o["title"], url=site.get(o["who"], o["url"]), proof="",
                    src=f"forum post, {o['day']:%d %b}", link=o["url"])

@@ -20,7 +20,7 @@ TEXT = {
     "tr": dict(
         title="Kahve İndirimleri", h1="Kahve indirimleri", other=("English", "en.html"),
         intro="Türkiye'deki kahve kavurucularında şu an geçerli indirimler, oranları ve kodları.",
-        checked="{ok}/{all} kavurucu kontrol edildi.", read="Forumlar en son {} tarihinde okundu.", unread="Forumlar okunamadı.", updated="Son güncelleme:", auto="Günde dört kez kendiliğinden yenilenir.",
+        checked="{ok}/{all} kavurucu kontrol edildi.", read="Forumlar en son {} tarihinde okundu.", unread="Forumlar okunamadı.", updated="Son güncelleme:", auto="Günde birkaç kez kendiliğinden yenilenir.",
         old="Bu liste bir günden eski, indirimler bitmiş olabilir.",
         s1="Herkese açık", d1="En yüksek indirim en üstte. “Otomatik”: fiyat zaten düşürülmüş ya da indirim sepette uygulanıyor.",
         s2="Şarta bağlı", d2="İlk sipariş, alt limit, abonelik veya yalnızca seçili ürünler.",
@@ -34,7 +34,7 @@ TEXT = {
     "en": dict(
         title="Turkish Coffee Roaster Discounts", h1="Coffee discounts in Türkiye", other=("Türkçe", "index.html"),
         intro="Discounts running right now at Turkish coffee roasters, with percentages and codes.",
-        checked="{ok} of {all} roasters checked.", read="Forums last read on {}.", unread="The forums could not be read.", updated="Last updated:", auto="Refreshes by itself four times a day.",
+        checked="{ok} of {all} roasters checked.", read="Forums last read on {}.", unread="The forums could not be read.", updated="Last updated:", auto="Refreshes by itself a few times a day.",
         old="This list is more than a day old, so offers may have ended.",
         s1="Open to everyone", d1="Biggest discount first. “Automatic”: the price is already lowered, or the discount is applied in the cart.",
         s2="With a condition", d2="First order, minimum spend, subscription or selected products only.",
@@ -66,7 +66,7 @@ def say(s, lang):
     if lang == "tr":
         for pat, new in TR:
             s = re.sub(pat, new, s)
-    return s
+    return re.sub(r"^(the site did not answer) \(.*", r"\1", s)  # the technical reason is only for the log
 
 
 def day(d, lang):
